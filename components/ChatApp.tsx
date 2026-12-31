@@ -5,7 +5,7 @@ import { useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
 import { internalOnlyNote } from "@/lib/status";
 import type { PublicSource, StatusKind } from "@/lib/types";
 
-const EXAMPLES = ["800W 是否只限制放电", "P1 需要什么网络", "4 kWh 价格多少", "低温能充电吗"];
+const EXAMPLES = ["全局功率 800W 充电", "P1 需要什么网络", "4 kWh 价格多少", "低温能充电吗"];
 
 type Turn = {
   id: string;

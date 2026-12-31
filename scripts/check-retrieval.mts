@@ -10,7 +10,7 @@ import { classifyStatus, internalOnlyNote } from "../lib/status.ts";
 import type { KnowledgeEntry, PublicSource } from "../lib/types.ts";
 
 const entries = JSON.parse(fs.readFileSync(new URL("../data/knowledge.json", import.meta.url), "utf8")) as KnowledgeEntry[];
-assert.equal(entries.length, 284);
+assert.equal(entries.length, 287);
 const index = buildIndex(entries);
 
 function top(query: string, n = 5): string[] {
@@ -20,8 +20,9 @@ function top(query: string, n = 5): string[] {
   return hits.map((hit) => hit.uid);
 }
 
-const power = top("800W 是否只限制放电");
+const power = top("800W 是否只限制放电", 8);
 assert.equal(power[0], "faq:006");
+assert.ok(power.includes("chat:094"), `legacy 800W query missed D145: ${power.join(",")}`);
 
 const network = top("P1 需要什么网络");
 assert.ok(network.slice(0, 2).includes("faq:047"), `P1 network missed faq:047: ${network.join(",")}`);
@@ -59,6 +60,18 @@ assert.ok(tariffMode.includes("chat:088"), `tariff mode missed chat:088: ${tarif
 const aiSavings = top("AI 模式节省金额");
 assert.ok(aiSavings.includes("chat:091"), `AI savings missed chat:091: ${aiSavings.join(",")}`);
 
+const globalPowerCharge = top("全局功率 800W 充电");
+assert.ok(globalPowerCharge.includes("chat:094"), `global power 800W charge missed D145: ${globalPowerCharge.join(",")}`);
+
+const charge2300 = top("2300W 充电");
+assert.ok(charge2300.includes("chat:094"), `2300W charge missed D145: ${charge2300.join(",")}`);
+
+const lowPower10w = top("低功耗模式 10W");
+assert.ok(lowPower10w.includes("chat:093"), `low-power 10W missed D144: ${lowPower10w.join(",")}`);
+
+const rte94 = top("往返效率 94%");
+assert.ok(rte94.includes("chat:092"), `RTE 94% missed D143: ${rte94.join(",")}`);
+
 const dutchPrice = top("Wat is de prijs van 4 kWh?");
 assert.ok(
   dutchPrice.some((uid) => uid === "faq:057" || uid === "chat:080"),
@@ -66,14 +79,16 @@ assert.ok(
 );
 
 const rules = parseRules(fs.readFileSync(new URL("../data/rules.md", import.meta.url), "utf8"));
-assert.equal(rules.snapshotDate, "2026-11-23");
-assert.ok(rules.sources.some((row) => row.type === "chat" && row.count === "16"));
-assert.ok(rules.sources.some((row) => row.type === "合计" && row.count === "284"));
+assert.equal(rules.snapshotDate, "2026-12-31");
+assert.ok(rules.sources.some((row) => row.type === "chat" && row.count === "19"));
+assert.ok(rules.sources.some((row) => row.type === "合计" && row.count === "287"));
 assert.equal(rules.rules.length, 5);
 assert.ok(rules.usageNote.includes("未经业务确认"));
 assert.ok(rules.sources.some((row) => row.type === "faq" && row.count === "75"));
 assert.ok(rules.gaps.length >= 5);
 
+assert.equal(classifyStatus("已被取代", "", "").kind, "other");
+assert.equal(classifyStatus("已被取代", "", "").label, "已被取代");
 assert.equal(classifyStatus("已确认", "", "").label, "已确认");
 assert.equal(classifyStatus("已确认（确认问答表）", "", "").internalOnly, false);
 assert.equal(classifyStatus("有条件结论", "2026-11-11", "").timeSensitive, true);
@@ -177,11 +192,11 @@ function draft(question: string): string {
 }
 
 const powerDraft = draft("800W 是否只限制放电");
-assert.match(answerSection(powerDraft, "结论"), /有条件结论/);
-assert.match(answerSection(powerDraft, "对外口径推荐回答"), /只限制放电/);
-assert.match(answerSection(powerDraft, "对外口径推荐回答"), /2026-11-14/);
-assert.match(answerSection(powerDraft, "依据"), /D131 · 2026-11-14 · 有条件结论/);
-assert.match(answerSection(powerDraft, "提示"), /内部，勿对外/);
+assert.match(answerSection(powerDraft, "结论"), /已确认/);
+assert.match(answerSection(powerDraft, "对外口径推荐回答"), /分别设置最大充电和最大放电功率/);
+assert.match(answerSection(powerDraft, "对外口径推荐回答"), /800 W/);
+assert.match(answerSection(powerDraft, "依据"), /D145 · 2026-12-31 · 已确认/);
+assert.ok(!answerSection(powerDraft, "对外口径推荐回答").includes("只限制放电"));
 
 const networkDraft = draft("P1 需要什么网络");
 assert.match(answerSection(networkDraft, "对外口径推荐回答"), /2\.4 GHz Wi-Fi/);
