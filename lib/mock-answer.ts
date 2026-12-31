@@ -73,17 +73,19 @@ function primaryExternal(sources: PublicSource[], question: string): PublicSourc
     .toLowerCase()
     .split(/[^\p{L}\p{N}.]+/u)
     .filter((token) => token.length >= 2);
-  let best = external[0] ?? null;
-  let bestScore = -1;
-  for (const source of external) {
+  const scored = external.map((source) => {
     const blob = `${source.title}\n${source.text}`.toLowerCase();
     const score = tokens.reduce((sum, token) => sum + (blob.includes(token) ? token.length : 0), 0);
-    if (score > bestScore) {
-      best = source;
-      bestScore = score;
-    }
+    return { source, score };
+  });
+  const specialized = scored.filter((row) => factKey(row.source) !== null);
+  const pool = specialized.length > 0 ? specialized : scored;
+  let best = pool[0] ?? null;
+  for (const row of pool) {
+    if (!best || row.score > best.score) best = row;
   }
-  return bestScore > 0 ? best : (external[0] ?? null);
+  if (!best) return external[0] ?? null;
+  return best.score > 0 ? best.source : (pool[0]?.source ?? external[0] ?? null);
 }
 
 function factKey(source: PublicSource): "power" | "network" | "price" | "temperature" | null {
@@ -115,15 +117,15 @@ function specialize(language: AnswerLanguage, source: PublicSource): string | nu
 }
 
 function powerReply(language: AnswerLanguage, source: PublicSource): string | null {
-  if (!/800\s*W/.test(source.text) || !/仅限制放电|只限制放电/.test(source.text)) return null;
-  const when = source.text.includes("2026-11-14") ? "2026-11-14" : basisIso(source);
+  if (source.id !== "D145" && !/分别设置最大充电和最大放电功率/.test(source.text)) return null;
+  const when = source.date || "2026-12-31";
   switch (language) {
     case "zh":
-      return `按 ${when} 的答复，App 里的 800 W 目前只限制放电，充电不按这个数卡住，4 kWh 仍可能充到约 2000 W。跟客户说时请带上这个日期。`;
+      return `按 ${when} 的口径，Energy Life App 可分别设置最大充电和最大放电功率。普通墙插时充电和放电上限都是 800 W；设置值是上限，光伏余电不足时按实际余电充电。`;
     case "en":
-      return `As of ${spokenDate(language, when)}, the 800 W setting in the app only limits discharge. Charging is not held to that number, and a 4 kWh unit can still charge at up to about 2000 W.`;
+      return `As of ${spokenDate(language, when)}, the Energy Life app can set maximum charge power and maximum discharge power separately. On a normal wall socket both limits are 800 W. The setting is a ceiling: if surplus PV is lower, charging follows the available power.`;
     case "nl":
-      return `Per ${spokenDate(language, when)} beperkt de 800 W-instelling in de app alleen het ontladen. Laden volgt dat getal niet; een 4 kWh-systeem kan nog tot ongeveer 2000 W laden.`;
+      return `Per ${spokenDate(language, when)} kunt u in de Energy Life-app het maximale laadvermogen en het maximale ontlaadvermogen apart instellen. Op een gewoon stopcontact zijn beide limieten 800 W. De instelling is een bovengrens: bij minder PV-overschot volgt het laden het beschikbare vermogen.`;
     default: {
       const neverLanguage: never = language;
       return neverLanguage;
